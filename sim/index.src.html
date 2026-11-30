@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perumba Corridor Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a traffic engineer's working bench: calm, exact, honest about assumptions.
+   IDEA: a highway control-room strip view, with asphalt lanes, lane paint and signal lamps.
+   PICTURE: the live corridor (Kandoth -> B2 -> B1 -> Perumba bridge) with moving vehicles, town stubs below.
+   COLOUR and TYPE: asphalt grey, lane-paint yellow, Indian highway-sign green as the accent; Overpass (a highway-sign typeface).
+   LAYOUT: modest title, then the simulator full width, controls and live numbers under it, then the comparison and assumptions. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111312);--ink:light-dark(#16191a,#e9ecea);--mute:light-dark(#5b6466,#9aa3a1);
+--line:light-dark(#dde2e0,#2b302f);--card:light-dark(#f3f5f4,#1a1d1c);--green:light-dark(#0b6b3a,#3fbf7a);--green-ink:#fff;--yellow:#ffd23f;--red:light-dark(#c4223f,#ff6b7f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px;font-weight:800}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.flag{display:inline-block;background:var(--yellow);color:#16191a;font-weight:700;font-size:13px;padding:2px 8px;border-radius:4px;margin-top:8px}
+.stage{background:#2a2d2e;border-radius:14px;overflow-x:auto;margin-top:16px;box-shadow:0 1px 0 rgba(0,0,0,.05)}
+canvas{display:block;width:100%;min-width:880px;height:380px}
+.controls{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-top:16px}
+@media(max-width:860px){.controls{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:12px;padding:16px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button,.seg label{font:600 15px Overpass,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--green);outline-offset:2px}
+button.on{background:var(--green);color:var(--green-ink);border-color:var(--green)}
+.primary{background:var(--green);color:var(--green-ink);border-color:var(--green)}
+.meas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin-top:12px}
+.meas label{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.3;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;min-height:44px}
+.meas input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--green)}
+.meas b{color:var(--green)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.slider input{width:100%;accent-color:var(--green);height:28px}
+.slider output{font-weight:700;text-align:right;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--bg);border-radius:10px;padding:10px 12px;border:1px solid var(--line)}
+.kpi .v{font-size:clamp(22px,3vw,28px);font-weight:800;white-space:nowrap}
+.kpi .l{font-size:13px;color:var(--mute);line-height:1.3}
+.cmp{margin-top:8px}
+.crow{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bars{display:grid;gap:4px}
+.bar{display:grid;grid-template-columns:86px minmax(0,1fr) 72px;gap:8px;align-items:center;font-size:13px}
+.track{background:var(--card);height:16px;border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.bar .n{text-align:right;font-weight:700;white-space:nowrap}
+.note{font-size:14px;color:var(--mute);max-width:75ch}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details li{margin:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Perumba corridor: today vs Concept B</h1>
+  <p class="sub">Watch traffic on the old NH66 from Kandoth through the bypass-road junction (B2) and Perumba junction (B1) to the bridge. Switch on the Concept B measures one at a time to see which ones actually help.</p>
+  <span class="flag">Illustrative model, not calibrated to Payyanur counts</span>
+
+  <div class="stage"><canvas id="cv" aria-label="Animated simulation of the Perumba corridor"></canvas></div>
+  <p class="note" style="margin:6px 0 0">On a phone, swipe the road sideways to see the junctions and the bridge.</p>
+  <div class="legend">
+    <span><i class="sw" style="background:#ffd23f"></i>Two-wheeler</span><span><i class="sw" style="background:#f4f4f4"></i>Car</span>
+    <span><i class="sw" style="background:#2fbf71"></i>Auto</span><span><i class="sw" style="background:#ff6b3d"></i>Bus</span>
+    <span><i class="sw" style="background:#4da3ff"></i>Waiting to turn</span><span><i class="sw" style="background:#e0334f"></i>Stopped in lane (halt or bus dwell)</span>
+  </div>
+
+  <div class="controls">
+    <div class="panel">
+      <h2>Scenario</h2>
+      <div class="seg" id="scen">
+        <button data-s="today" class="on">Today</button>
+        <button data-s="b">Concept B (all)</button>
+        <button data-s="nosig">Concept B without signal</button>
+      </div>
+      <div class="meas" id="meas"></div>
+      <div class="slider"><label for="q">Highway flow, each direction</label><output id="qo"></output><input id="q" type="range" min="400" max="1400" step="50" value="900"></div>
+      <div class="slider"><label for="tw">Traffic leaving town</label><output id="two"></output><input id="tw" type="range" min="100" max="600" step="25" value="300"></div>
+      <div class="row">
+        <button id="play" class="primary">Pause</button>
+        <button id="restart">Restart</button>
+        <span style="font-size:14px;color:var(--mute)">Speed</span>
+        <div class="seg" id="spd"><button data-v="1">1×</button><button data-v="4" class="on">4×</button><button data-v="12">12×</button></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Live numbers <span id="clock" style="font-weight:600;color:var(--mute);font-size:15px"></span></h2>
+      <div class="kpis">
+        <div class="kpi"><div class="v" id="k1">–</div><div class="l">Kandoth → past bridge, avg trip (last 10 sim-min)</div></div>
+        <div class="kpi"><div class="v" id="k2">–</div><div class="l">Bridge → Kandoth, avg trip</div></div>
+        <div class="kpi"><div class="v" id="k3">–</div><div class="l">Vehicles stopped on the bridge now</div></div>
+        <div class="kpi"><div class="v" id="k4">–</div><div class="l">Wait to leave town onto NH66, avg</div></div>
+      </div>
+      <p class="note" style="margin:10px 0 0">At free flow the trip takes about 4 to 5 minutes. A queue past Kandoth shows up as longer trip times.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="panel">
+    <h2>Head-to-head: 35 simulated minutes, same random traffic</h2>
+    <p class="note" style="margin:0 0 10px">Runs Today, Concept B without the signal, and Concept B with the signal at your current flow sliders, averaged over 3 traffic seeds after a 10-minute warm-up.</p>
+    <button id="cmpBtn" class="primary">Run comparison</button>
+    <div id="cmp" class="cmp"></div>
+  </div>
+  <details>
+    <summary>Assumptions in this model (change them once we have field counts)</summary>
+    <ul>
+      <li>Geometry from the OpenStreetMap trace, ±10%: Kandoth → B2 1.6 km, B2 → B1 0.5 km, B1 → bridge about 160–190 m, bridge 140 m.</li>
+      <li>Vehicle mix: 45% two-wheelers, 35% cars, 13% autos, 7% buses. Top speed 40 km/h, cut to about 29 km/h in the busy zone because of side friction.</li>
+      <li>30% of highway traffic turns into town. Today: from Kandoth, 60% enter at B1 and 40% at B2; from the bridge, 70% enter at B1.</li>
+      <li>Traffic leaving town: half goes to the bridge (right turn at B1), half to Kandoth.</li>
+      <li>Right turns need a gap of 4.5 seconds (3 seconds after waiting 15 seconds). Drivers leaving town need 5 seconds (2.5 seconds after 20 seconds, which is forcing in).</li>
+      <li>Today: autos and other vehicles stop in the lane about every 40 seconds per direction, for 5–20 seconds. Buses dwell 25 seconds in the lane. Main Road absorbs one turning vehicle every 3.4 seconds because of parking.</li>
+      <li>B1 signal: 60-second cycle, 42 seconds for the highway and 18 seconds for traffic leaving town. B2 turning pocket holds 6 vehicles. B5 lets Main Road absorb one vehicle every 1.6 seconds.</li>
+      <li>Model type: a simple car-following and gap-acceptance model. It does not model lane-splitting by two-wheelers or pedestrians.</li>
+    </ul>
+  </details>
+</div></section>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+const E = Engine, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const MEAS = [
+  ['B1', 'Perumba jn: no right turn in from Kandoth + signal'],
+  ['B2', 'Bypass-road jn: right-turn pocket'],
+  ['B3', 'Bus stop moved into a bay'],
+  ['B4', 'No stopping/parking Kandoth → bridge'],
+  ['B5', 'Main Road entry kept clear (200 m)'],
+  ['B6', 'Keep-clear box at Perumba jn']];
+const SC = { today: {}, b: { B1: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 }, nosig: { B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 } };
+let m = {}, sim, speed = 4, playing = true, acc = 0, last = performance.now();
+const mEl = document.getElementById('meas');
+mEl.innerHTML = MEAS.map(([k, t]) => `<label><input type="checkbox" id="m${k}" data-k="${k}"><span><b>${k}</b> ${t}</span></label>`).join('');
+const q = document.getElementById('q'), tw = document.getElementById('tw');
+const fmtT = s => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+function syncBoxes() { for (const [k] of MEAS) document.getElementById('m' + k).checked = !!m[k]; }
+function setScen(name) {
+  m = Object.assign({}, SC[name] || {});
+  for (const b of document.querySelectorAll('#scen button')) b.classList.toggle('on', b.dataset.s === name);
+  syncBoxes(); restart();
+}
+function restart() {
+  sim = E.make({ m, q: +q.value, town: +tw.value, seed: 11, warm: 0 });
+  for (let i = 0; i < 1440; i++) sim.step(); // 6-minute pre-fill so trips have completed
+}
+document.getElementById('scen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setScen(b.dataset.s); });
+mEl.addEventListener('change', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (e.target.checked) m[k] = 1; else delete m[k];
+  for (const b of document.querySelectorAll('#scen button')) b.classList.toggle('on', JSON.stringify(SC[b.dataset.s]) === JSON.stringify(Object.fromEntries(Object.keys(m).sort().map(x => [x, 1]))));
+  restart();
+});
+const outs = () => { document.getElementById('qo').textContent = q.value + ' veh/h'; document.getElementById('two').textContent = tw.value + ' veh/h'; };
+q.addEventListener('input', outs); tw.addEventListener('input', outs);
+q.addEventListener('change', restart); tw.addEventListener('change', restart); outs();
+document.getElementById('play').addEventListener('click', e => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; last = performance.now(); });
+document.getElementById('restart').addEventListener('click', restart);
+document.getElementById('spd').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.v;
+  for (const x of document.querySelectorAll('#spd button')) x.classList.toggle('on', x === b);
+});
+
+// ---------- drawing ----------
+const Z0 = 1450;
+let W = 900, H = 380, U, X;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = Math.max(880, r.width); H = 380; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  U = W - 60;
+  X = x => x < Z0 ? 30 + x / Z0 * U * .14 : 30 + U * .14 + (x - Z0) / (E.L - Z0) * U * .86;
+}
+const ro = new ResizeObserver(resize); ro.observe(cv); resize();
+const COL = { bike: '#ffd23f', car: '#f4f4f4', auto: '#2fbf71', bus: '#ff6b3d' };
+const yS = 129, yN = 157, LW = 18;
+function vcol(v) { if (v.st === 'waitR' || v.st === 'waitL' || v.st === 'waitP') return '#4da3ff'; if (v.st === 'halt' || v.st === 'dwell') return '#e0334f'; return COL[v.T.k]; }
+function drawVeh(v, yc) {
+  const a = v.dir > 0 ? v.x - v.len : v.x, b = v.dir > 0 ? v.x : v.x + v.len;
+  const x0 = X(a), w = Math.max(3, X(b) - x0), h = v.T.k === 'bike' ? 5 : v.T.k === 'bus' ? 11 : 9;
+  ctx.fillStyle = vcol(v); ctx.fillRect(x0, yc - h / 2, w, h);
+}
+function label(t, x, y, col = '#d9dedc', align = 'center', size = 12, wt = 600) {
+  ctx.font = `${wt} ${size}px Overpass, sans-serif`; ctx.fillStyle = col; ctx.textAlign = align; ctx.fillText(t, x, y);
+}
+function draw() {
+  const s = sim; ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#2a2d2e'; ctx.fillRect(0, 0, W, H);
+  // river under bridge
+  const rx0 = X(E.BR0 - 25), rx1 = X(E.BR1 + 25);
+  const g = ctx.createLinearGradient(rx0, 0, rx1, 0); g.addColorStop(0, '#1f4f6e'); g.addColorStop(.5, '#2a6a90'); g.addColorStop(1, '#1f4f6e');
+  ctx.fillStyle = g; ctx.fillRect(rx0, 40, rx1 - rx0, 320);
+  label('Perumba river', (rx0 + rx1) / 2, 345, '#9fd0ec', 'center', 12);
+  // town stubs
+  for (const k of ['J2', 'J1']) {
+    const x = X(E.J[k]); ctx.fillStyle = '#3b3f40'; ctx.fillRect(x - 13, 166, 26, 170);
+    ctx.strokeStyle = '#ffd23f'; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(x, 170); ctx.lineTo(x, 334); ctx.stroke(); ctx.setLineDash([]);
+    label(k === 'J2' ? 'Bypass Rd → town' : 'Main Rd → town', x, 352, '#d9dedc');
+  }
+  // road
+  ctx.fillStyle = '#3b3f40'; ctx.fillRect(0, yS - LW / 2 - 2, W, yN - yS + LW + 4);
+  ctx.fillStyle = '#4a4e4f'; ctx.fillRect(0, yS + LW / 2, W, yN - yS - LW); // median strip
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, yS - LW / 2 - 1); ctx.lineTo(W, yS - LW / 2 - 1); ctx.moveTo(0, yN + LW / 2 + 1); ctx.lineTo(W, yN + LW / 2 + 1); ctx.stroke();
+  // bridge rails
+  ctx.fillStyle = '#c9cfcd'; ctx.fillRect(X(E.BR0), yS - LW / 2 - 6, X(E.BR1) - X(E.BR0), 3); ctx.fillRect(X(E.BR0), yN + LW / 2 + 3, X(E.BR1) - X(E.BR0), 3);
+  label('Perumba bridge', (X(E.BR0) + X(E.BR1)) / 2, 96, '#ffffff', 'center', 13, 800);
+  // compressed-zone break
+  const xb = X(Z0); ctx.strokeStyle = '#8b9290'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 0; i < 6; i++) { ctx.lineTo(xb + (i % 2 ? 5 : -5), 112 + i * 12); } ctx.stroke();
+  label('Kandoth', 34, 96, '#ffffff', 'left', 14, 800);
+  label('1.45 km shown compressed', 34, 196, '#8b9290', 'left', 11);
+  label('→ towards bridge', X(1500), yS - LW / 2 - 8, '#b9c0be', 'left', 11);
+  label('towards Kandoth ←', X(1560), yN + LW / 2 + 16, '#b9c0be', 'right', 11);
+  // pocket
+  if (s.m.B2) { ctx.fillStyle = '#55595a'; ctx.fillRect(X(E.J.J2 - 45), yS + LW / 2 + 1, X(E.J.J2 - E.BOX) - X(E.J.J2 - 45), yN - yS - LW - 2); }
+  // bus stop / bays
+  ctx.fillStyle = s.m.B3 ? '#55595a' : 'transparent';
+  if (s.m.B3) { ctx.fillRect(X(E.BUS - 14), yS - LW / 2 - 13, X(E.BUS + 2) - X(E.BUS - 14), 11); ctx.fillRect(X(E.BUS - 2), yN + LW / 2 + 2, X(E.BUS + 14) - X(E.BUS - 2), 11); }
+  label('bus stop', X(E.BUS), s.m.B3 ? 70 : 112, '#ff9b7a', 'center', 11);
+  // junction boxes
+  for (const k of ['J2', 'J1']) {
+    const x0 = X(E.J[k] - E.BOX), x1 = X(E.J[k] + E.BOX);
+    const blk = s.blk[k].N > s.t;
+    ctx.fillStyle = blk ? 'rgba(224,51,79,.45)' : (s.m.B6 && k === 'J1' ? 'rgba(255,210,63,.25)' : 'rgba(255,255,255,.08)');
+    ctx.fillRect(x0, yS - LW / 2, x1 - x0, yN - yS + LW);
+    label(k === 'J2' ? 'B2 bypass-rd jn' : 'B1 Perumba jn', (x0 + x1) / 2, 58, '#ffffff', 'center', 12, 800);
+  }
+  if (s.m.B1) { // signal lamp
+    const side = s.sig() === 'SIDE', x = X(E.J.J1) + 22;
+    ctx.fillStyle = '#111'; ctx.fillRect(x - 8, 66, 16, 30);
+    ctx.fillStyle = side ? '#e0334f' : '#552'; ctx.beginPath(); ctx.arc(x, 74, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = side ? '#252' : '#2fbf71'; ctx.beginPath(); ctx.arc(x, 88, 5, 0, 7); ctx.fill();
+  }
+  if (s.m.B1) { // banned right turn
+    const x = X(E.J.J1) - 26; ctx.strokeStyle = '#e0334f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, 112, 8, 0, 7); ctx.moveTo(x - 6, 106); ctx.lineTo(x + 6, 118); ctx.stroke();
+  }
+  // vehicles
+  for (const v of s.S) drawVeh(v, yS);
+  for (const v of s.N) drawVeh(v, yN);
+  s.pocket.forEach((v, i) => { const xf = X(E.J.J2 - E.BOX - i * 6.5); ctx.fillStyle = '#4da3ff'; ctx.fillRect(xf - Math.max(3, X(v.len) - X(0)), 139, Math.max(3, X(v.len) - X(0)), 7); });
+  for (const b of s.bay) { ctx.fillStyle = '#ff6b3d'; const y = b.d > 0 ? yS - LW / 2 - 12 : yN + LW / 2 + 3; ctx.fillRect(X(E.BUS - (b.d > 0 ? 11 : 0)), y, X(E.BUS + 11) - X(E.BUS), 9); }
+  for (const k of ['J2', 'J1']) {
+    const x = X(E.J[k]), st = s.stub[k];
+    st.inq.slice(0, 16).forEach((o, i) => { ctx.fillStyle = COL[o.v.T.k]; ctx.fillRect(x - 11, 172 + i * 10, 8, 7); });
+    st.outq.slice(0, 16).forEach((v, i) => { ctx.fillStyle = (s.t - v.w0) > 20 ? '#e0334f' : COL[v.T.k]; ctx.fillRect(x + 3, 172 + i * 10, 8, 7); });
+    if (st.outq.length > 16) label('+' + (st.outq.length - 16), x + 26, 330, '#ff9b9b', 'left', 11);
+  }
+  if (s.entryS.length > 3) label(`${s.entryS.length} queued beyond Kandoth`, 34, 214, '#ff9b9b', 'left', 12, 800);
+  if (s.entryN.length > 3) label(`${s.entryN.length} queued beyond bridge`, W - 14, 214, '#ff9b9b', 'right', 12, 800);
+}
+let lastKpi = 0;
+function kpis() {
+  const r = sim.metrics(Math.max(0, sim.t - 600));
+  document.getElementById('k1').textContent = fmtT(r.sb);
+  document.getElementById('k2').textContent = fmtT(r.nb);
+  document.getElementById('k3').textContent = String(sim.bq);
+  document.getElementById('k4').textContent = r.exitW == null ? '–' : Math.round(r.exitW) + ' s';
+  document.getElementById('clock').textContent = '· sim ' + fmtT(sim.t);
+}
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (playing) { acc += dt * speed; let n = 0; while (acc >= E.DT && n < 400) { sim.step(); acc -= E.DT; n++; } }
+  draw();
+  if (now - lastKpi > 400) { kpis(); lastKpi = now; }
+  requestAnimationFrame(loop);
+}
+
+// ---------- comparison ----------
+document.getElementById('cmpBtn').addEventListener('click', () => {
+  const out = document.getElementById('cmp'); out.innerHTML = '<p class="note">Running…</p>';
+  setTimeout(() => {
+    const names = [['today', 'Today', '#8b9290'], ['nosig', 'B, no signal', '#3fbf7a'], ['b', 'B + signal', '#0b6b3a']];
+    const res = names.map(([k]) => {
+      const a = { sb: 0, nb: 0, exitW: 0, bqPct: 0 };
+      for (const seed of [3, 11, 29]) {
+        const s = E.make({ m: SC[k], q: +q.value, town: +tw.value, seed, warm: 600 });
+        while (s.t < 2700) s.step();
+        const r = s.metrics(600); for (const f in a) a[f] += (r[f] || 0) / 3;
+      }
+      return a;
+    });
+    const rows = [['sb', 'Kandoth → past bridge', fmtT], ['nb', 'Bridge → Kandoth', fmtT], ['exitW', 'Wait to leave town', v => Math.round(v) + ' s'], ['bqPct', 'Time with queue on bridge', v => Math.round(v) + '%']];
+    out.innerHTML = rows.map(([f, lab, fm]) => {
+      const mx = Math.max(...res.map(r => r[f]), 1e-6);
+      return `<div class="crow"><div><b>${lab}</b><div class="note">lower is better</div></div><div class="bars">${names.map(([, n, c], i) =>
+        `<div class="bar"><span>${n}</span><div class="track"><div class="fill" style="width:${(100 * res[i][f] / mx).toFixed(1)}%;background:${c}"></div></div><span class="n">${fm(res[i][f])}</span></div>`).join('')}</div></div>`;
+    }).join('') + `<p class="note">At ${q.value} veh/h per direction and ${tw.value} veh/h leaving town. Illustrative only. Try 1,100+ veh/h to see the signal start to hurt the bridge.</p>`;
+  }, 30);
+});
+
+setScen('today');
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

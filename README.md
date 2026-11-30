@@ -97,6 +97,8 @@ For each option we write: evidence, feasibility, risk, a small test, and a succe
 - [Concept B: old NH66 corridor fix, Kandoth → Perumba → bridge](docs/concept-B-nh66-corridor.md). **Primary**, because it targets where the jam is observed.
 - [Concept A: town one-way loop](docs/concept-A-flow-plan.md). Secondary, because it loads the B1–B2 stretch.
 
+**Simulator:** [`sim/index.html`](sim/index.html) is an animated corridor simulation, Today vs Concept B, with each measure toggleable. Illustrative and uncalibrated. Engine in `sim/engine.js`; build with `sim/index.src.html` + engine.
+
 ### Automation track (runs alongside Phases 2–4)
 Automation used only where the data show it helps. First build: an automated vehicle counter from video (A1), which the field work needs anyway. Then parking guidance, signal timing, train-arrival pickup management and bus-stand control, each gated on a hypothesis. Details: [`docs/automation-track.md`](docs/automation-track.md).
 
