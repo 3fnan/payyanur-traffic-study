@@ -11,3 +11,4 @@
 - Pushed repo to GitHub: 3fnan/payyanur-traffic-study.
 - Drew Concept A 2D circulation plan: through traffic to the new NH66, a Main Road / town bypass road one-way pair, bus bays, park-and-walk, station zone. Westbound detour is about +0.9 km, so it only pays off if there is more than about 3 minutes of westbound queue delay.
 - Revised Concept A to be town-only: removed dependence on the new NH66 bypass. Through traffic stays on old NH66; the shared NH66 stretch between Perumba jn and the bypass-road jn is the new key risk.
+- Field observation from Afnan: jam runs Kandoth to the NH rejoin after Perumba bridge; worst at the bypass-road junction and the bridge-to-town entry. Drew Concept B (turn management, bus stop relocation, no-stopping corridor, keep-clear at bridge). B is now primary, A secondary.
