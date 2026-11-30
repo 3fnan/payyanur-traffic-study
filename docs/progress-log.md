@@ -9,3 +9,4 @@
 - Next: Phase 1 desk research; confirm whether the temporary bypass opening has happened.
 - Added automation track (A1–A5). Decided to build A1, the automated video vehicle counter, first.
 - Pushed repo to GitHub: 3fnan/payyanur-traffic-study.
+- Drew Concept A 2D circulation plan: through traffic to the new NH66, a Main Road / town bypass road one-way pair, bus bays, park-and-walk, station zone. Westbound detour is about +0.9 km, so it only pays off if there is more than about 3 minutes of westbound queue delay.
