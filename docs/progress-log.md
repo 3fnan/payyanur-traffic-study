@@ -1,0 +1,9 @@
+# Progress log
+
+## 2026-11-30
+- Defined the study corridor: railway station → Main Road → Central Bazaar → Perumba junction/bridge → Kandoth.
+- Built base map from OpenStreetMap tiles (zoom 16) and an annotated version with 11 numbered nodes.
+- Found: NH66 Payyanur bypass under construction with a new Perumba river bridge; temporary opening announced in Oct 2026.
+- Caught a naming trap: OSM's "Payyanur Bypass Road" is an internal town road, not the new NH66 bypass.
+- Wrote the 5-phase study plan and working hypotheses H1–H5.
+- Next: Phase 1 desk research; confirm whether the temporary bypass opening has happened.
