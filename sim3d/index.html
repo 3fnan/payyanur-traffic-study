@@ -40,6 +40,7 @@ button{font:600 15px Overpass,sans-serif;min-height:44px;padding:8px 13px;border
 button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 button.on{background:var(--green);color:#fff;border-color:var(--green)}
 .note{font-size:14px;color:var(--mute);max-width:78ch}
+label.sl{display:grid;grid-template-columns:minmax(0,1fr) 86px;gap:4px 8px;align-items:center;font-size:14px;margin-top:6px}label.sl input{grid-column:1/-1;width:100%;accent-color:var(--green);height:28px}label.sl output{font-weight:700;text-align:right;white-space:nowrap}
 details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
 .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -73,10 +74,15 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:700;mi
       <button data-s="today" class="on">Today</button><button data-s="b">Concept B</button><button data-s="nosig">B without signal</button></div></div>
     <div class="panel"><h2>Camera</h2><div class="seg" id="cam">
       <button data-c="over" class="on">Fly-over</button><button data-c="rideS">Ride: Kandoth → bridge</button><button data-c="rideN">Ride: bridge → Kandoth</button>
-      <button data-c="b1">B1 cam</button><button data-c="b2">B2 cam</button><button data-c="br">Bridge cam</button></div></div>
+      <button data-c="b1">Perumba jn (B1)</button><button data-c="b2">Bypass-rd jn (B2)</button><button data-c="br">Bridge cam</button></div></div>
     <div class="panel"><h2>Time</h2><div class="seg" id="spd">
       <button data-v="1" class="on">Real time</button><button data-v="4">4×</button><button data-v="12">12×</button><button id="restart">Restart</button></div>
-      <p class="note" style="margin:8px 0 0">Highway flow 900 vehicles/hour each way, 300/hour leaving town.</p></div>
+</div>
+    <div class="panel"><h2>Traffic</h2>
+      <label class="sl">Highway flow, each way <output id="qo"></output><input id="q" type="range" min="400" max="1400" step="50" value="900"></label>
+      <label class="sl">Share turning into town <output id="tuo"></output><input id="tu" type="range" min="10" max="60" step="5" value="30"></label>
+      <label class="sl">Traffic leaving town <output id="two"></output><input id="tw" type="range" min="100" max="900" step="50" value="300"></label>
+      <p class="note" style="margin:6px 0 0">Defaults are assumptions. Set them from field counts.</p></div>
   </div>
   <details>
     <summary>What is real here and what is not</summary>
@@ -223,10 +229,11 @@ const tM = new THREE.Matrix4(), tQ = new THREE.Quaternion(), tV = new THREE.Vect
 function vColor(v) { if (v.st === 'waitR' || v.st === 'waitL' || v.st === 'waitP' || v.st === 'pocket') return '#4da3ff'; if (v.st === 'halt' || v.st === 'dwell') return '#e0334f'; return BASE[v.T.k]; }
 
 // ---------- simulation state ----------
+const qEl = document.getElementById('q'), tuEl = document.getElementById('tu'), twEl = document.getElementById('tw');
 const SC = { today: {}, b: { B1: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 }, nosig: { B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 } };
 let scen = 'today', sim, speed = 1, acc = 0, last = performance.now(), camMode = 'over', rideId = null, rideMsg = null, rideMsgT = 0;
 function restart() {
-  sim = E.make({ m: SC[scen], q: 900, town: 300, seed: 11, warm: 0 });
+  sim = E.make({ m: SC[scen], q: +qEl.value, town: +twEl.value, turn: +tuEl.value / 100, seed: 11, warm: 0 });
   for (let i = 0; i < 1440; i++) sim.step();
   for (const u of sim.S.concat(sim.N)) u.px = u.x;
   rideId = null;
@@ -254,9 +261,16 @@ function render(alpha) {
   sim.pocket.forEach((v, i) => { const p = lanePt(E.J.J2 - E.BOX - i * 6.5 - v.len / 2, 0); put(v, p.x, p.z, Math.atan2(-p.dz, p.dx)); });
   for (const b of sim.bay) { const p = lanePt(E.BUS + (b.d > 0 ? -6 : 6), b.d > 0 ? 5.6 : -5.6); put(b.v, p.x, p.z, Math.atan2(-p.dz, p.dx) + (b.d > 0 ? 0 : Math.PI)); }
   for (const k of ['J2', 'J1']) {
-    const st = sim.stub[k], path = stubs[k];
-    st.inq.forEach((o, i) => { const p = path.at(14 + i * 7); put(o.v, p.x + p.dz * 1.8, p.z - p.dx * 1.8, Math.atan2(-p.dz, p.dx)); });
-    st.outq.slice(0, 40).forEach((v, i) => { const p = path.at(10 + i * 7); put(v, p.x - p.dz * 1.8, p.z + p.dx * 1.8, Math.atan2(-p.dz, p.dx) + Math.PI); });
+    const st = sim.stub[k], path = stubs[k], TL = E.TOWN_LEN, TV = E.TOWN_V;
+    const inL = s0 => { const p = path.at(s0); return [p.x + p.dz * 1.8, p.z - p.dx * 1.8, Math.atan2(-p.dz, p.dx)]; };          // into town (keep left)
+    const outL = s0 => { const p = path.at(s0); return [p.x - p.dz * 1.8, p.z + p.dx * 1.8, Math.atan2(-p.dz, p.dx) + Math.PI]; }; // towards NH66
+    // vehicles that turned in: queue behind the parking bottleneck at ~60 m, then drive on into town
+    st.inq.forEach((o, i) => put(o.v, ...inL(Math.max(9, 60 - i * 7))));
+    for (const o of st.leaving) put(o.v, ...inL(60 + (sim.t - o.t) * TV));
+    // vehicles leaving town: queue at the junction mouth, others still driving up the town road
+    st.outq.slice(0, 40).forEach((v, i) => put(v, ...outL(10 + i * 7)));
+    let prev = 10 + Math.min(st.outq.length, 40) * 7 - 7;
+    for (const v of st.coming) { const s0 = Math.max(prev + 7, TL - (sim.t - v.tc) * TV); prev = s0; put(v, ...outL(s0)); }
   }
   for (const k in IM) { IM[k].count = cnt[k]; IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
   if (sim.m.B1) { const side = sim.sig() === 'SIDE'; lampR.material.color.set(side ? 0xff2a3d : 0x441111); lampG.material.color.set(side ? 0x114411 : 0x2fff6a); }
@@ -264,8 +278,9 @@ function render(alpha) {
 
 // ---------- cameras ----------
 const fixed = {
-  b1: () => { const p = lanePt(E.J.J1 + 40, -22); const t = lanePt(E.J.J1 - 30, 0); return [p.x, 14, p.z, t.x, 0, t.z]; },
-  b2: () => { const p = lanePt(E.J.J2 + 45, -20); const t = lanePt(E.J.J2 - 40, 0); return [p.x, 13, p.z, t.x, 0, t.z]; },
+  // stand over the town road ~85 m from the junction, look at the junction mouth: town road and NH66 both in frame
+  b1: () => { const p = stubs.J1.at(85), t = stubs.J1.at(0); return [p.x + p.dz * 14, 20, p.z - p.dx * 14, t.x, 0, t.z]; },
+  b2: () => { const p = stubs.J2.at(85), t = stubs.J2.at(0); return [p.x + p.dz * 14, 20, p.z - p.dx * 14, t.x, 0, t.z]; },
   br: () => { const p = lanePt(E.BR1 + 40, 30); const t = lanePt(E.J.J1, 0); return [p.x, 10, p.z, t.x, 2, t.z]; }
 };
 function setOverview() { const t = nh.at((arcB2 + arcB1) / 2); controls.target.set(t.x, 0, t.z); camera.position.set(t.x + 650, 520, t.z + 520); controls.update(); }
@@ -307,6 +322,9 @@ document.getElementById('cam').addEventListener('click', e => { const b = e.targ
 document.getElementById('spd').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; speed = +b.dataset.v;
   for (const x of document.querySelectorAll('#spd button[data-v]')) x.classList.toggle('on', x === b); });
 document.getElementById('restart').addEventListener('click', restart);
+const outs = () => { document.getElementById('qo').textContent = qEl.value + ' veh/h'; document.getElementById('tuo').textContent = tuEl.value + '%'; document.getElementById('two').textContent = twEl.value + ' veh/h'; };
+for (const el of [qEl, tuEl, twEl]) { el.addEventListener('input', outs); el.addEventListener('change', restart); }
+outs();
 const ro = new ResizeObserver(() => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });
 ro.observe(view);
 let lastK = 0;
