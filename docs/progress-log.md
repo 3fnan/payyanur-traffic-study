@@ -10,3 +10,4 @@
 - Added automation track (A1–A5). Decided to build A1, the automated video vehicle counter, first.
 - Pushed repo to GitHub: 3fnan/payyanur-traffic-study.
 - Drew Concept A 2D circulation plan: through traffic to the new NH66, a Main Road / town bypass road one-way pair, bus bays, park-and-walk, station zone. Westbound detour is about +0.9 km, so it only pays off if there is more than about 3 minutes of westbound queue delay.
+- Revised Concept A to be town-only: removed dependence on the new NH66 bypass. Through traffic stays on old NH66; the shared NH66 stretch between Perumba jn and the bypass-road jn is the new key risk.

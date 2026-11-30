@@ -31,9 +31,13 @@ def dot(x,y,col,r=20,t=""):
     X,Y=x*S,y*S; d.ellipse([X-r,Y-r,X+r,Y+r],fill=col,outline="white",width=4)
     if t: w=d.textlength(t,font=f); d.text((X-w/2,Y-16),t,font=f,fill="white")
 GREEN=(0,140,90,235); BLUE=(30,90,200,235); ORANGE=(235,120,0,235); RED=(200,30,60,235); PURPLE=(120,60,170,235)
-# 1. Through traffic -> new NH66 bypass (dashed orange)
-dashed([(1110,0),(1130,250),(1250,520),(1340,760),(1360,900),(1290,1110),(1270,1140)],ORANGE,w=16)
-tag(1040,330,"Through traffic -> new NH66 bypass",(235,120,0,240))
+# 1. Old NH66 keeps all through traffic (grey, drawn first). New NH66 bypass NOT used.
+GREY=(90,90,90,200)
+d.line(P([(1000,0),(1020,170),(1040,280),(1045,420),(1060,620),(1070,720),(1085,935),(1170,1060),(1240,1110),(1300,1200),(1455,1340)]),fill=GREY,width=22,joint="curve")
+tag(1075,560,"Old NH66: through traffic stays here",(90,90,90,240))
+tag(1050,300,"Kandoth",(90,90,90,240))
+dot(1085,935,RED,22,"J"); tag(1105,880,"Bypass rd / NH66 jn",(200,30,60,240))
+dot(1215,1095,(90,90,90,235),20,"="); tag(1235,1130,"Perumba bridge (old)",(90,90,90,240))
 # 2. One-way loop: Main Road eastbound, town bypass road westbound
 arrows([(650,1185),(740,1180),(840,1165),(992,1124),(1170,1060)],GREEN)
 arrows([(1085,935),(960,945),(848,950),(760,957),(660,962)],BLUE)
@@ -55,9 +59,9 @@ dot(336,1690,PURPLE,22,"S"); tag(360,1680,"Station pickup / drop zone",(120,60,1
 dot(280,1490,RED,22,"J")
 img=Image.alpha_composite(img,ov)
 d=ImageDraw.Draw(img)
-d.rectangle([30,30,1020,250],fill=(255,255,255,240),outline=(20,20,20),width=3)
-d.text((50,45),"CONCEPT A - circulation plan (hypothesis, NOT validated)",font=f,fill=(200,30,60))
-for i,t in enumerate(["Orange dashed: through traffic moves to new NH66 bypass",
+d.rectangle([30,30,1120,250],fill=(255,255,255,240),outline=(20,20,20),width=3)
+d.text((50,45),"CONCEPT A (town-only, no new NH66) - hypothesis, NOT validated",font=f,fill=(200,30,60))
+for i,t in enumerate(["Grey: old NH66 carries through traffic (new bypass ignored)",
   "Green / Blue: candidate one-way loop (Main Rd east, bypass rd west)",
   "J: junction treatment   B: bus bay   P: parking   S: station zone",
   "Road widths, volumes and turning counts NOT yet measured."]):
