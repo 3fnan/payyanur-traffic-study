@@ -59,6 +59,8 @@ Collect what already exists before going out to count.
 
 Output: `docs/sources.md` with every document, link and date.
 
+**Satellite measurement:** open `map/payyanur_measurement_points.kml` in Google Earth Pro and follow [`docs/google-earth-guide.md`](docs/google-earth-guide.md). Record the numbers in `data/templates/google_earth_measurements.csv`.
+
 ### Phase 2 — Field data collection (2 weeks)
 All counts on one normal weekday and one Saturday, plus one train-arrival peak.
 

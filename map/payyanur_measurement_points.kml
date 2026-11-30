@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<name>Payyanur traffic study - measurement points</name>
+<description>Approximate positions traced from OpenStreetMap. Drag pins to the true spot, then measure with the Ruler tool.</description>
+<Style id="j"><IconStyle><color>ff3c1ec8</color><scale>1.2</scale></IconStyle></Style>
+<Style id="w"><IconStyle><color>ff00d2ff</color><scale>0.9</scale></IconStyle></Style>
+<Style id="nh"><LineStyle><color>ff00a5ff</color><width>4</width></LineStyle></Style>
+<Placemark><name>Old NH66 corridor (Kandoth to past Perumba bridge)</name><styleUrl>#nh</styleUrl><LineString><tessellate>1</tessellate><coordinates>75.215986,12.128265,0 75.2165,12.124839,0 75.216953,12.123067,0 75.217255,12.120114,0 75.217708,12.113765,0 75.220275,12.110074,0 75.221634,12.10904,0 75.222389,12.108597,0 75.224201,12.105939,0</coordinates></LineString></Placemark>
+  <Placemark><name>N1 Railway station entrance</name><description>Width of the station approach road at the entrance; pickup/drop space available</description><styleUrl>#j</styleUrl><Point><coordinates>75.195085,12.091468,0</coordinates></Point></Placemark>
+  <Placemark><name>N2 Station approach junction</name><description>Carriageway width of each arm; junction type</description><styleUrl>#j</styleUrl><Point><coordinates>75.193394,12.097375,0</coordinates></Point></Placemark>
+  <Placemark><name>N4 Central Bazaar junction</name><description>Width of each arm; corner radius; distance to next junction</description><styleUrl>#j</styleUrl><Point><coordinates>75.210308,12.106973,0</coordinates></Point></Placemark>
+  <Placemark><name>B2 Bypass-road junction (old NH66)</name><description>NH66 width here; space for a right-turn pocket (needs ~3 m extra over 30-45 m); bypass-road width</description><styleUrl>#j</styleUrl><Point><coordinates>75.217708,12.113765,0</coordinates></Point></Placemark>
+  <Placemark><name>B1 Perumba junction (old NH66 x Main Road)</name><description>NH66 width; Main Road width at mouth; corner radii; distance to bridge</description><styleUrl>#j</styleUrl><Point><coordinates>75.220275,12.110074,0</coordinates></Point></Placemark>
+  <Placemark><name>B3 Perumba bus stop</name><description>Distance from B1 and B2; space for a bus bay (needs ~3 m x ~30 m)</description><styleUrl>#j</styleUrl><Point><coordinates>75.218131,12.111698,0</coordinates></Point></Placemark>
+  <Placemark><name>BR-N Perumba bridge, north end (old NH66)</name><description>Bridge deck width; bridge length (N to S end)</description><styleUrl>#j</styleUrl><Point><coordinates>75.221483,12.109188,0</coordinates></Point></Placemark>
+  <Placemark><name>BR-S Perumba bridge, south end (old NH66)</name><description>Confirm bridge end; distance B1 -> bridge end</description><styleUrl>#j</styleUrl><Point><coordinates>75.22254,12.10845,0</coordinates></Point></Placemark>
+  <Placemark><name>K Kandoth (school)</name><description>NH66 width; start of the slow zone</description><styleUrl>#w</styleUrl><Point><coordinates>75.215986,12.128265,0</coordinates></Point></Placemark>
+  <Placemark><name>W1 NH66 width check 1</name><description>Carriageway width; shoulder width; parked vehicles visible?</description><styleUrl>#w</styleUrl><Point><coordinates>75.216651,12.122477,0</coordinates></Point></Placemark>
+  <Placemark><name>W2 NH66 width check 2</name><description>Carriageway width; shoulder width; parked vehicles visible?</description><styleUrl>#w</styleUrl><Point><coordinates>75.217194,12.117752,0</coordinates></Point></Placemark>
+  <Placemark><name>M1 Main Road +100 m from Perumba</name><description>Carriageway width; parked vehicles visible in imagery</description><styleUrl>#w</styleUrl><Point><coordinates>75.218463,12.109483,0</coordinates></Point></Placemark>
+  <Placemark><name>M2 Main Road +200 m from Perumba</name><description>Carriageway width; parked vehicles visible in imagery</description><styleUrl>#w</styleUrl><Point><coordinates>75.216651,12.108893,0</coordinates></Point></Placemark>
+  <Placemark><name>T1 Town bypass road midpoint</name><description>Carriageway width (needed for Concept A and the B2 entry)</description><styleUrl>#w</styleUrl><Point><coordinates>75.213932,12.11347,0</coordinates></Point></Placemark>
+  <Placemark><name>T2 North-south link road</name><description>Carriageway width (Concept A loop)</description><styleUrl>#w</styleUrl><Point><coordinates>75.204811,12.109779,0</coordinates></Point></Placemark>
+  <Placemark><name>OB Old bus stand</name><description>Entry/exit points onto Main Road</description><styleUrl>#w</styleUrl><Point><coordinates>75.207348,12.105792,0</coordinates></Point></Placemark>
+  <Placemark><name>NB New bus stand</name><description>Entry/exit points onto Main Road</description><styleUrl>#j</styleUrl><Point><coordinates>75.214899,12.108184,0</coordinates></Point></Placemark>
+  <Placemark><name>MG Municipal ground (park-and-walk?)</name><description>Area and access point for possible parking</description><styleUrl>#w</styleUrl><Point><coordinates>75.214083,12.106382,0</coordinates></Point></Placemark>
+</Document></kml>
