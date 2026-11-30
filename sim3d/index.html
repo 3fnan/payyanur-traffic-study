@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perumba Corridor 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a traffic engineer's 3D review room: calm, exact, honest about what is real and what is placeholder.
+   IDEA: a Google-Earth-style flyover of the real corridor, with a ride-along camera from a driver's seat.
+   PICTURE: the live 3D corridor on the OpenStreetMap ground, with vehicles, junctions, the bridge and signal lamp.
+   COLOUR and TYPE: asphalt, lane-paint yellow, highway-sign green accent, sky blue; Overpass.
+   LAYOUT: modest title, then the 3D view full width with HUD overlays, then controls, then notes. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111312);--ink:light-dark(#16191a,#e9ecea);--mute:light-dark(#5b6466,#9aa3a1);
+--line:light-dark(#dde2e0,#2b302f);--card:light-dark(#f3f5f4,#1a1d1c);--green:light-dark(#0b6b3a,#3fbf7a);--yellow:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:18px;margin:0 0 8px;font-weight:800}
+.sub{color:var(--mute);margin:0;max-width:72ch}
+.flag{display:inline-block;background:var(--yellow);color:#16191a;font-weight:700;font-size:13px;padding:2px 8px;border-radius:4px;margin-top:8px}
+.view{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;height:clamp(420px,68vh,720px);background:#9cc7e4}
+.view canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:12px;top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,150px));gap:6px;pointer-events:none}
+.hud div{background:rgba(17,19,18,.78);color:#fff;border-radius:8px;padding:6px 9px}
+.hud b{display:block;font-size:20px;line-height:1.1;white-space:nowrap}
+.hud span{font-size:12px;color:#c9d0ce;line-height:1.2;display:block}
+.ride{position:absolute;right:12px;top:12px;background:rgba(17,19,18,.82);color:#fff;border-radius:8px;padding:8px 12px;font-size:14px;max-width:270px;display:none}
+.ride b{font-size:22px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#123;font-weight:700}
+@media(max-width:600px){.hud{grid-template-columns:minmax(0,130px);left:8px;top:8px}.hud div:nth-child(n+3){display:none}.ride{top:auto;bottom:8px;right:8px;left:8px;max-width:none}}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
+.panel{background:var(--card);border-radius:12px;padding:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 15px Overpass,sans-serif;min-height:44px;padding:8px 13px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.note{font-size:14px;color:var(--mute);max-width:78ch}
+details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Perumba corridor in 3D, live</h1>
+  <p class="sub">The old NH66 from Kandoth through the bypass-road junction (B2) and Perumba junction (B1) to the bridge, on the real road shape. Fly over it, watch from a junction camera, or ride along in a vehicle at real-time speed.</p>
+  <span class="flag">Illustrative model, not calibrated. Buildings are generic placeholders.</span>
+
+  <div class="view" id="view">
+    <div class="load" id="load">Loading 3D…</div>
+    <div class="hud">
+      <div><b id="k1">–</b><span>Kandoth → bridge, avg trip</span></div>
+      <div><b id="k2">–</b><span>Bridge → Kandoth, avg trip</span></div>
+      <div><b id="k3">–</b><span>Stopped on bridge now</span></div>
+      <div><b id="k4">–</b><span>Sim clock</span></div>
+    </div>
+    <div class="ride" id="ride"></div>
+  </div>
+  <div class="legend">
+    <span><i class="sw" style="background:#ffd23f"></i>Two-wheeler</span><span><i class="sw" style="background:#e8e8e8"></i>Car</span>
+    <span><i class="sw" style="background:#2fbf71"></i>Auto</span><span><i class="sw" style="background:#ff6b3d"></i>Bus</span>
+    <span><i class="sw" style="background:#4da3ff"></i>Waiting to turn</span><span><i class="sw" style="background:#e0334f"></i>Stopped in lane</span>
+    <span>Drag to orbit · scroll or pinch to zoom</span>
+  </div>
+
+  <div class="controls">
+    <div class="panel"><h2>Scenario</h2><div class="seg" id="scen">
+      <button data-s="today" class="on">Today</button><button data-s="b">Concept B</button><button data-s="nosig">B without signal</button></div></div>
+    <div class="panel"><h2>Camera</h2><div class="seg" id="cam">
+      <button data-c="over" class="on">Fly-over</button><button data-c="rideS">Ride: Kandoth → bridge</button><button data-c="rideN">Ride: bridge → Kandoth</button>
+      <button data-c="b1">B1 cam</button><button data-c="b2">B2 cam</button><button data-c="br">Bridge cam</button></div></div>
+    <div class="panel"><h2>Time</h2><div class="seg" id="spd">
+      <button data-v="1" class="on">Real time</button><button data-v="4">4×</button><button data-v="12">12×</button><button id="restart">Restart</button></div>
+      <p class="note" style="margin:8px 0 0">Highway flow 900 vehicles/hour each way, 300/hour leaving town.</p></div>
+  </div>
+  <details>
+    <summary>What is real here and what is not</summary>
+    <ul>
+      <li><b>Real (approximately):</b> road alignment and junction positions, traced from OpenStreetMap (±10–20 m). Ground map © OpenStreetMap contributors, ODbL.</li>
+      <li><b>Model:</b> vehicle behaviour comes from the same engine as the 2D simulator (car-following, gap acceptance, bus dwell, roadside halts). All assumptions are listed in the 2D page and in <code>sim/engine.js</code>.</li>
+      <li><b>Placeholder:</b> buildings, road widths (drawn at 9 m) and the bridge deck. These get replaced once the Google Earth measurements are in.</li>
+      <li>Not Google Earth imagery: Google's satellite tiles can't be embedded in this page or the public repo.</li>
+    </ul>
+  </details>
+</div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const E = Engine, view = document.getElementById('view');
+if (!window.THREE) { document.getElementById('load').textContent = '3D library failed to load.'; throw new Error('no three'); }
+// ---------- geometry: display px of the OSM base map -> metres (east = +x, south = +z) ----------
+const K = 3.288, O = [1170, 1060];
+const toM = ([x, y]) => [(x - O[0]) * K, (y - O[1]) * K];
+function mkPath(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const len = cum[cum.length - 1];
+  return { pts, cum, len, at(s) {
+    s = Math.max(0, Math.min(len, s)); let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+    const a = pts[i - 1], b = pts[i], seg = cum[i] - cum[i - 1] || 1, t = (s - cum[i - 1]) / seg;
+    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, dx: (b[0] - a[0]) / seg, dz: (b[1] - a[1]) / seg };
+  } };
+}
+const nh = mkPath([[1028, 444], [1045, 560], [1060, 620], [1070, 720], [1085, 935], [1170, 1060], [1215, 1095], [1240, 1110], [1300, 1200]].map(toM));
+const arcB2 = nh.cum[4], arcB1 = nh.cum[5];
+const arc = x => x <= E.J.J2 ? x / E.J.J2 * arcB2 : x <= E.J.J1 ? arcB2 + (x - E.J.J2) / (E.J.J1 - E.J.J2) * (arcB1 - arcB2) : arcB1 + (x - E.J.J1);
+const stubs = {
+  J2: mkPath([[1085, 935], [1060, 938], [960, 945], [848, 950]].map(toM)),
+  J1: mkPath([[1170, 1060], [1080, 1092], [1000, 1120]].map(toM))
+};
+function lanePt(x, lat) { // engine x -> world point with lateral offset (+ = left of Kandoth->bridge travel = S lane side)
+  const p = nh.at(arc(x)); return { x: p.x + p.dz * lat, z: p.z - p.dx * lat, dx: p.dx, dz: p.dz };
+}
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const SKY = new THREE.Color('#9cc7e4'); scene.background = SKY; scene.fog = new THREE.Fog(SKY, 1400, 5200);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 6000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-300, 600, -200); scene.add(sun);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 30; controls.maxDistance = 2500; controls.enableDamping = true;
+
+// ground (OSM map)
+const gx0 = (800 - O[0]) * K, gx1 = (1455 - O[0]) * K, gz0 = (350 - O[1]) * K, gz1 = (1300 - O[1]) * K;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(gx1 - gx0, gz1 - gz0), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+ground.rotation.x = -Math.PI / 2; ground.position.set((gx0 + gx1) / 2, 0, (gz0 + gz1) / 2); scene.add(ground);
+const base = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: 0xcfd6cc }));
+base.rotation.x = -Math.PI / 2; base.position.y = -0.3; scene.add(base);
+new THREE.TextureLoader().load('ground.jpg', t => { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); ground.material.map = t; ground.material.needsUpdate = true; });
+
+// road ribbons
+function ribbon(path, w, color, y, s0 = 0, s1 = path.len, step = 4) {
+  const pos = [], idx = [];
+  for (let s = s0, i = 0; s <= s1 + 0.01; s = Math.min(s + step, s1 + (s >= s1 ? 1 : 0)), i++) {
+    const p = path.at(s), nx = p.dz, nz = -p.dx;
+    pos.push(p.x + nx * w / 2, y, p.z + nz * w / 2, p.x - nx * w / 2, y, p.z - nz * w / 2);
+    if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    if (s >= s1) break;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })); scene.add(m); return m;
+}
+ribbon(nh, 10, 0x3b3f40, 0.05);
+for (const k in stubs) ribbon(stubs[k], 7.5, 0x45494a, 0.04, 4);
+for (let s = 0; s < nh.len; s += 9) ribbon(nh, 0.18, 0xffd23f, 0.08, s, Math.min(nh.len, s + 4.5), 4.5); // centre dashes
+for (const side of [1, -1]) { // edge lines
+  const off = mkPath(nh.pts.map((p, i) => { const q = nh.at(nh.cum[i] + (i ? -0.01 : 0.01)); return [p[0] + q.dz * 4.8 * side, p[1] - q.dx * 4.8 * side]; }));
+  ribbon(off, 0.15, 0xf2f2f2, 0.08);
+}
+// bridge: deck rails + water under it
+const b0 = arc(E.BR0), b1 = arc(E.BR1);
+for (const side of [1, -1]) for (let s = b0; s < b1; s += 2) {
+  const p = nh.at(s), r = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 0.3), new THREE.MeshLambertMaterial({ color: 0xd9dcda }));
+  r.position.set(p.x + p.dz * 5.4 * side, 0.55, p.z - p.dx * 5.4 * side); r.rotation.y = Math.atan2(-p.dz, p.dx); scene.add(r);
+}
+{ const pm = nh.at((b0 + b1) / 2); const w = new THREE.Mesh(new THREE.PlaneGeometry(220, 150), new THREE.MeshLambertMaterial({ color: 0x2a6a90, transparent: true, opacity: .55 }));
+  w.rotation.x = -Math.PI / 2; w.rotation.z = Math.atan2(-pm.dz, pm.dx); w.position.set(pm.x, 0.02, pm.z); scene.add(w); }
+// bus bays and pocket markings (shown by scenario)
+const bayMeshes = [ribbon(mkPath([lanePt(E.BUS - 16, 5.6), lanePt(E.BUS + 2, 5.6)].map(p => [p.x, p.z])), 3, 0x55595a, 0.06),
+  ribbon(mkPath([lanePt(E.BUS - 2, -5.6), lanePt(E.BUS + 16, -5.6)].map(p => [p.x, p.z])), 3, 0x55595a, 0.06)];
+const pocketMesh = ribbon(mkPath([lanePt(E.J.J2 - 48, 0), lanePt(E.J.J2 - E.BOX, 0)].map(p => [p.x, p.z])), 2.6, 0x5d6162, 0.07);
+
+// placeholder buildings (seeded, not real)
+{
+  let a = 99; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  const avoid = [arcB2, arcB1], g = new THREE.BoxGeometry(1, 1, 1), mats = [0xe9e4da, 0xd9d6cf, 0xf1eee6, 0xcfd8d6, 0xe6d8c8];
+  const inst = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), 900); let n = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  const place = (path, s, side, off) => {
+    const p = path.at(s), w = 7 + R() * 7, d = 7 + R() * 5, h = 3.5 + R() * (R() < .2 ? 10 : 5);
+    const cx = p.x + p.dz * (off + d / 2) * side, cz = p.z - p.dx * (off + d / 2) * side;
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-p.dz, p.dx));
+    M.compose(new THREE.Vector3(cx, h / 2, cz), q, new THREE.Vector3(w, h, d)); inst.setMatrixAt(n, M);
+    inst.setColorAt(n, c.set(mats[Math.floor(R() * mats.length)])); n++;
+  };
+  for (let s = 20; s < nh.len - 20 && n < 860; s += 11 + R() * 6) {
+    if (s > b0 - 70 && s < b1 + 60) continue;
+    for (const side of [1, -1]) { if (R() < .25) continue; if (side < 0 && avoid.some(v => Math.abs(s - v) < 22)) continue; if (side > 0 && Math.abs(s - arcB1) < 18) continue; place(nh, s, side, 8 + R() * 3); }
+  }
+  for (const k in stubs) for (let s = 25; s < stubs[k].len && n < 895; s += 12 + R() * 5) for (const side of [1, -1]) if (R() > .3) place(stubs[k], s, side, 6 + R() * 2);
+  inst.count = n; scene.add(inst);
+}
+// labels
+const labels = [];
+function label(text, x, z, y = 22, scale = 1) {
+  scale *= 2.6; y *= 2;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(11,107,58,.92)'; c.beginPath(); c.roundRect ? c.roundRect(4, 8, 504, 96, 16) : c.rect(4, 8, 504, 96); c.fill();
+  c.fillStyle = '#fff'; c.font = '700 48px Overpass, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 58);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false }));
+  sp.scale.set(44 * scale, 9.6 * scale, 1); sp.position.set(x, y, z); scene.add(sp); labels.push(sp);
+}
+{ const k = nh.at(0); label('Kandoth', k.x, k.z, 26, 1.2);
+  const p2 = nh.at(arcB2), p1 = nh.at(arcB1), pb = nh.at((b0 + b1) / 2);
+  label('B2 bypass-rd jn', p2.x, p2.z); label('B1 Perumba jn', p1.x, p1.z); label('Perumba bridge', pb.x, pb.z, 18);
+  const m1 = stubs.J1.at(120), m2 = stubs.J2.at(140); label('Main Rd → town', m1.x, m1.z, 14, .8); label('Bypass Rd → town', m2.x, m2.z, 14, .8); }
+// signal lamp at B1
+const sigGrp = new THREE.Group(); scene.add(sigGrp);
+{ const p = lanePt(E.J.J1 - 9, -6.2); sigGrp.position.set(p.x, 0, p.z);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 5.5), new THREE.MeshLambertMaterial({ color: 0x333333 })); pole.position.y = 2.75; sigGrp.add(pole);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.5, .6), new THREE.MeshLambertMaterial({ color: 0x111111 })); box.position.y = 5.6; sigGrp.add(box); }
+const lampR = new THREE.Mesh(new THREE.SphereGeometry(.24), new THREE.MeshBasicMaterial({ color: 0x441111 })), lampG = lampR.clone(); lampG.material = new THREE.MeshBasicMaterial({ color: 0x114411 });
+lampR.position.set(.32, 5.95, 0); lampG.position.set(.32, 5.25, 0); sigGrp.add(lampR, lampG);
+
+// ---------- vehicles: one instanced mesh per type ----------
+const DIM = { bike: [2, 1.3, .8], car: [4.4, 1.5, 1.8], auto: [3, 1.75, 1.4], bus: [11, 3.1, 2.5] };
+const BASE = { bike: '#ffd23f', car: '#e8e8e8', auto: '#2fbf71', bus: '#ff6b3d' };
+const IM = {};
+for (const k in DIM) { const [l, h, w] = DIM[k]; const g = new THREE.BoxGeometry(l, h, w); g.translate(0, h / 2, 0);
+  IM[k] = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), 700); IM[k].instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(IM[k]); }
+const tM = new THREE.Matrix4(), tQ = new THREE.Quaternion(), tV = new THREE.Vector3(), tS = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), tC = new THREE.Color();
+function vColor(v) { if (v.st === 'waitR' || v.st === 'waitL' || v.st === 'waitP' || v.st === 'pocket') return '#4da3ff'; if (v.st === 'halt' || v.st === 'dwell') return '#e0334f'; return BASE[v.T.k]; }
+
+// ---------- simulation state ----------
+const SC = { today: {}, b: { B1: 1, B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 }, nosig: { B2: 1, B3: 1, B4: 1, B5: 1, B6: 1 } };
+let scen = 'today', sim, speed = 1, acc = 0, last = performance.now(), camMode = 'over', rideId = null, rideMsg = null, rideMsgT = 0;
+function restart() {
+  sim = E.make({ m: SC[scen], q: 900, town: 300, seed: 11, warm: 0 });
+  for (let i = 0; i < 1440; i++) sim.step();
+  for (const u of sim.S.concat(sim.N)) u.px = u.x;
+  rideId = null;
+  const m = sim.m; bayMeshes.forEach(b => b.visible = !!m.B3); pocketMesh.visible = !!m.B2; sigGrp.visible = !!m.B1;
+}
+function stepSim() { for (const u of sim.S) u.px = u.x; for (const u of sim.N) u.px = u.x; sim.step(); }
+
+// world pose of a lane vehicle (interpolated)
+function pose(v, alpha) {
+  const x = (v.px ?? v.x) + (v.x - (v.px ?? v.x)) * alpha, d = v.dir, lat = d > 0 ? 1.9 : -1.9;
+  const p = lanePt(x - d * v.len / 2, lat);
+  return { x: p.x, z: p.z, yaw: Math.atan2(-p.dz, p.dx) + (d > 0 ? 0 : Math.PI), dx: p.dx * d, dz: p.dz * d };
+}
+let hideId = null;
+function render(alpha) {
+  hideId = camMode.startsWith('ride') ? rideId : null;
+  for (const l of labels) l.visible = camMode === 'over';
+  const cnt = { bike: 0, car: 0, auto: 0, bus: 0 };
+  const put = (v, x, z, yaw) => {
+    if (v.id === hideId) return;
+    const k = v.T.k, i = cnt[k]++; if (i >= 700) return;
+    tQ.setFromAxisAngle(UP, yaw); tM.compose(tV.set(x, 0.05, z), tQ, tS); IM[k].setMatrixAt(i, tM); IM[k].setColorAt(i, tC.set(vColor(v)));
+  };
+  for (const v of sim.S.concat(sim.N)) { const p = pose(v, alpha); put(v, p.x, p.z, p.yaw); }
+  sim.pocket.forEach((v, i) => { const p = lanePt(E.J.J2 - E.BOX - i * 6.5 - v.len / 2, 0); put(v, p.x, p.z, Math.atan2(-p.dz, p.dx)); });
+  for (const b of sim.bay) { const p = lanePt(E.BUS + (b.d > 0 ? -6 : 6), b.d > 0 ? 5.6 : -5.6); put(b.v, p.x, p.z, Math.atan2(-p.dz, p.dx) + (b.d > 0 ? 0 : Math.PI)); }
+  for (const k of ['J2', 'J1']) {
+    const st = sim.stub[k], path = stubs[k];
+    st.inq.forEach((o, i) => { const p = path.at(14 + i * 7); put(o.v, p.x + p.dz * 1.8, p.z - p.dx * 1.8, Math.atan2(-p.dz, p.dx)); });
+    st.outq.slice(0, 40).forEach((v, i) => { const p = path.at(10 + i * 7); put(v, p.x - p.dz * 1.8, p.z + p.dx * 1.8, Math.atan2(-p.dz, p.dx) + Math.PI); });
+  }
+  for (const k in IM) { IM[k].count = cnt[k]; IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
+  if (sim.m.B1) { const side = sim.sig() === 'SIDE'; lampR.material.color.set(side ? 0xff2a3d : 0x441111); lampG.material.color.set(side ? 0x114411 : 0x2fff6a); }
+}
+
+// ---------- cameras ----------
+const fixed = {
+  b1: () => { const p = lanePt(E.J.J1 + 40, -22); const t = lanePt(E.J.J1 - 30, 0); return [p.x, 14, p.z, t.x, 0, t.z]; },
+  b2: () => { const p = lanePt(E.J.J2 + 45, -20); const t = lanePt(E.J.J2 - 40, 0); return [p.x, 13, p.z, t.x, 0, t.z]; },
+  br: () => { const p = lanePt(E.BR1 + 40, 30); const t = lanePt(E.J.J1, 0); return [p.x, 10, p.z, t.x, 2, t.z]; }
+};
+function setOverview() { const t = nh.at((arcB2 + arcB1) / 2); controls.target.set(t.x, 0, t.z); camera.position.set(t.x + 650, 520, t.z + 520); controls.update(); }
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), rideEl = document.getElementById('ride');
+const fmtT = s => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+function pickRide(dir) {
+  const lane = dir > 0 ? sim.S : sim.N;
+  const c = lane.filter(u => u.route.k === 'thru' && u.T.k !== 'bus' && (dir > 0 ? u.x < 400 : u.x > E.L - 400));
+  c.sort((a, b) => dir > 0 ? a.x - b.x : b.x - a.x);
+  return c.length ? c[c.length - 1].id : null;
+}
+function updateCamera(alpha) {
+  if (camMode === 'over') { rideEl.style.display = 'none'; controls.enabled = true; controls.update(); return; }
+  controls.enabled = false;
+  if (fixed[camMode]) { rideEl.style.display = 'none'; const f = fixed[camMode](); camera.position.lerp(camPos.set(f[0], f[1], f[2]), .08); camLook.lerp(tV.set(f[3], f[4], f[5]), .08); camera.lookAt(camLook); return; }
+  const dir = camMode === 'rideS' ? 1 : -1;
+  let v = rideId != null ? sim.S.concat(sim.N).find(u => u.id === rideId) : null;
+  if (!v) {
+    if (rideId != null) { const d = sim.done.length ? sim.done[sim.done.length - 1] : null; rideMsg = d ? `Trip finished in <b>${fmtT(d.tt)}</b>` : 'Trip finished'; rideMsgT = performance.now(); }
+    rideId = pickRide(dir); v = rideId != null ? sim.S.concat(sim.N).find(u => u.id === rideId) : null;
+  }
+  rideEl.style.display = 'block';
+  if (!v) { rideEl.innerHTML = 'Waiting for a vehicle to enter…'; return; }
+  const p = pose(v, alpha), eye = { bike: 1.45, car: 1.25, auto: 1.45, bus: 2.7 }[v.T.k];
+  const fx = p.x + p.dx * v.len * .35, fz = p.z + p.dz * v.len * .35;
+  camera.position.lerp(camPos.set(fx - p.dx * 1.2, eye + .3, fz - p.dz * 1.2), .35);
+  camLook.lerp(tV.set(fx + p.dx * 40, eye * .7, fz + p.dz * 40), .2); camera.lookAt(camLook);
+  const where = v.x < E.J.J2 ? 'Kandoth – B2' : v.x < E.J.J1 ? 'B2 – Perumba jn' : v.x < E.BR1 ? 'Perumba jn – bridge' : 'past the bridge';
+  const st = { halt: 'stopped behind a halted vehicle', dwell: 'bus dwelling', waitR: 'waiting to turn' }[v.st] || (v.v < .5 ? 'stopped in queue' : 'moving');
+  const msg = rideMsg && performance.now() - rideMsgT < 4000 ? `<div style="color:#9ff0c0">${rideMsg}</div>` : '';
+  rideEl.innerHTML = `${msg}Riding a <b style="font-size:16px">${v.T.k}</b> · ${dir > 0 ? 'Kandoth → bridge' : 'bridge → Kandoth'}<br><b>${Math.round(v.v * 3.6)}</b> km/h · trip <b>${fmtT(sim.t - v.t0)}</b><br><span style="color:#c9d0ce">${where} · ${st}</span>`;
+}
+
+// ---------- UI ----------
+document.getElementById('scen').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; scen = b.dataset.s;
+  for (const x of document.querySelectorAll('#scen button')) x.classList.toggle('on', x === b); restart(); });
+document.getElementById('cam').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; camMode = b.dataset.c; rideId = null; rideMsg = null;
+  for (const x of document.querySelectorAll('#cam button')) x.classList.toggle('on', x === b); if (camMode === 'over') setOverview(); });
+document.getElementById('spd').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; speed = +b.dataset.v;
+  for (const x of document.querySelectorAll('#spd button[data-v]')) x.classList.toggle('on', x === b); });
+document.getElementById('restart').addEventListener('click', restart);
+const ro = new ResizeObserver(() => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });
+ro.observe(view);
+let lastK = 0;
+function kpis() { const r = sim.metrics(Math.max(0, sim.t - 600));
+  document.getElementById('k1').textContent = fmtT(r.sb); document.getElementById('k2').textContent = fmtT(r.nb);
+  document.getElementById('k3').textContent = String(sim.bq); document.getElementById('k4').textContent = fmtT(sim.t); }
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  acc += dt * speed; let n = 0; while (acc >= E.DT && n < 200) { stepSim(); acc -= E.DT; n++; }
+  const alpha = Math.min(1, acc / E.DT);
+  render(alpha); updateCamera(alpha); renderer.render(scene, camera);
+  if (now - lastK > 500) { kpis(); lastK = now; }
+  requestAnimationFrame(loop);
+}
+restart(); setOverview(); document.getElementById('load').remove();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
