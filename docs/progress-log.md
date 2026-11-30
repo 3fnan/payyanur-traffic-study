@@ -7,3 +7,5 @@
 - Caught a naming trap: OSM's "Payyanur Bypass Road" is an internal town road, not the new NH66 bypass.
 - Wrote the 5-phase study plan and working hypotheses H1–H5.
 - Next: Phase 1 desk research; confirm whether the temporary bypass opening has happened.
+- Added automation track (A1–A5). Decided to build A1, the automated video vehicle counter, first.
+- Pushed repo to GitHub: 3fnan/payyanur-traffic-study.

@@ -93,6 +93,9 @@ For each option we write: evidence, feasibility, risk, a small test, and a succe
 3. **Junction redesign:** signal timing or a compact roundabout at node 4 and node 7.
 4. **Supply (higher cost):** park-and-walk lots at the town edges, new links. Flyovers last, and only if the data demand it.
 
+### Automation track (runs alongside Phases 2–4)
+Automation used only where the data show it helps. First build: an automated vehicle counter from video (A1), which the field work needs anyway. Then parking guidance, signal timing, train-arrival pickup management and bus-stand control, each gated on a hypothesis. Details: [`docs/automation-track.md`](docs/automation-track.md).
+
 ### Phase 5 — Report and pitch
 A short evidence report to Payyanur Municipality, the Police traffic unit, and the Taluk Development Committee, with one pilot proposal (e.g., a 2-week parking-enforcement trial on Main Road with before/after travel times).
 
